@@ -1,0 +1,20 @@
+services:
+  nabra:
+    image: nabra-week6:local
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      NABRA_MODEL: ${NABRA_MODEL:-ensemble}
+    volumes:
+      - type: bind
+        source: ${NABRA_BASE_MODEL:-../.models/darijabert-mix}
+        target: /models/darijabert-mix
+        read_only: true
+        bind:
+          create_host_path: false
+      - models:/models/cache
+    restart: unless-stopped
+    stop_grace_period: 125s
+volumes:
+  models:

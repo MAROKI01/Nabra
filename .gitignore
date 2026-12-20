@@ -1,0 +1,42 @@
+# Python and local environments
+.venv*/
+**/__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+# Frontend output and dependencies
+web/node_modules/
+web/dist/
+# Research inputs, outputs, and model assets
+data/
+results/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.joblib
+*.pkl
+*.csv
+*.npy
+*.npz
+*.xlsx
+*.zip
+*.tar
+*.ipynb
+*.pdf
+*.pptx
+*.tex
+# Local logs and Windows download metadata
+*.aux
+*.log
+*.fmt
+*.map
+*Zone.Identifier
+# Private workspace-side assets
+.models/
+.week6-backup/
+.week6-tools/
+
+# Per-review prediction arrays
+final_model/*.json

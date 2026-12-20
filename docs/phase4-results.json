@@ -1,0 +1,110 @@
+{
+  "checks": [
+    "health reports final weights",
+    "frontend HTML and JS/CSS assets",
+    "OpenAPI and documented endpoints",
+    "multilingual batch order",
+    "multilingual Arabic, Arabizi, code-switching, mixed and neutral-style inputs",
+    "eight invalid single inputs",
+    "seven invalid batch inputs",
+    "2000-character boundary accepted (96-token truncation)",
+    "CSV BOM, comma and semicolon imports",
+    "XLSX import, empty row handling and order",
+    "malformed/empty/over-limit imports and 5 MB limit",
+    "single-word, mixed and >60-word explanations, sorted top six",
+    "audio malformed, silence, >30 s and 10 MB limits",
+    "audible audio decoding and optional model availability response",
+    "all batch sizes including maximum 500, ordered and label-consistent",
+    "four concurrent requests",
+    "fresh real HTTP parity 127/127",
+    "exact confusion matrix"
+  ],
+  "latency_ms": {
+    "explain_1_words": 399.23,
+    "explain_5_words": 632.45,
+    "explain_70_words": 18291.15,
+    "single_30": {
+      "median": 242.41,
+      "p95": 512.86,
+      "min": 155.93,
+      "max": 681.34
+    },
+    "batch_1": 157.73,
+    "batch_8": 472.05,
+    "batch_32": 1180.85,
+    "batch_100": 3628.83,
+    "batch_500": 23159.38,
+    "concurrent_4_total": 660.9,
+    "benchmark_127": 36875.1
+  },
+  "memory_mib": {
+    "ready": {
+      "VmHWM": 521.47,
+      "VmRSS": 521.47
+    },
+    "warm": {
+      "VmHWM": 945.98,
+      "VmRSS": 929.95
+    },
+    "after_batch_1": {
+      "VmHWM": 945.98,
+      "VmRSS": 930.0
+    },
+    "after_batch_8": {
+      "VmHWM": 945.98,
+      "VmRSS": 930.01
+    },
+    "after_batch_32": {
+      "VmHWM": 945.98,
+      "VmRSS": 930.03
+    },
+    "after_batch_100": {
+      "VmHWM": 945.98,
+      "VmRSS": 930.06
+    },
+    "after_batch_500": {
+      "VmHWM": 945.98,
+      "VmRSS": 930.41
+    },
+    "final": {
+      "VmHWM": 1163.0,
+      "VmRSS": 1044.26
+    }
+  },
+  "startup_seconds": 21.183,
+  "sample_sentiments": [
+    "positive",
+    "negative",
+    "positive",
+    "neutral",
+    "positive",
+    "negative"
+  ],
+  "audio_optional_status": 503,
+  "audio_optional_response": {
+    "detail": "Whisper unavailable. Check the model download and dependencies."
+  },
+  "benchmark": {
+    "matches": 127,
+    "accuracy": 0.7795275590551181,
+    "macro_f1": 0.7247575607181402,
+    "neutral_recall": 0.5555555555555556,
+    "confusion": [
+      [
+        35,
+        3,
+        3
+      ],
+      [
+        2,
+        10,
+        6
+      ],
+      [
+        7,
+        7,
+        54
+      ]
+    ]
+  }
+}

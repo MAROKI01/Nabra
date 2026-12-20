@@ -1,0 +1,4 @@
+Selected minus LR, percentage points, paired stratified bootstrap
+        accuracy   macro F1
+lower  -1.574803  -1.289228
+upper  10.236220  12.383232

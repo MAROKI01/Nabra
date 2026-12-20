@@ -1,0 +1,4 @@
+# Nabra | Noureddine Tahadout | NLP Week 6
+Start with WEEK6.md. Week 5 established the research results. Preserve those results and datasets. The current goal is a reproducible local deployment, then a verified hosted demo and academic documentation. Keep data collection and retraining paused. Use English for technical explanations.
+
+Treat the root as the application. final_model/ is a separate research snapshot with its own features.py, requirements and working-directory assumptions. Avoid overwriting either model. Preserve the original as an explicit baseline. Keep customer text, model binaries, datasets and credentials out of public Git history. Work locally until the owner chooses a deployment target and authorizes publication. Document measured results, commands and remaining limits in docs/STATUS.md.

@@ -1,0 +1,80 @@
+# Nabra
+
+Nabra (نبرة) is an academic NLP project for Moroccan Darija customer sentiment analysis, including Arabic script, Arabizi and code-switching.
+
+## Final model
+
+The deployed sentiment classifier blends 60% DarijaBERT-mix with weighted synthetic V4 and 40% logistic regression with synthetic V3. The weights were selected on validation macro F1.
+
+| Metric | Week 5 test results |
+|---|---:|
+| Accuracy | 77.95% (99/127) |
+| Macro F1 | 72.48% |
+| Neutral recall | 55.56% (10/18) |
+
+The same 127 reference labels were reproduced through fresh CPU inference, FastAPI, and a Docker container with networking disabled. The evaluation is exploratory because the existing test set was reused during model development.
+
+## Features
+
+- Analyze individual or multiline reviews and import CSV/XLSX files.
+- Examine sentiment scores and word-removal explanations.
+- Track the satisfaction index, filter reviews and export results.
+- Use optional audio transcription when Whisper assets and FFmpeg are available.
+- Run locally using the React frontend, FastAPI backend and CPU-only Docker image.
+
+## Run locally
+
+Requirements are Docker Engine and Compose, Linux x86_64, and the local trained assets supplied separately with the project. A source checkout alone does not contain the trained weights.
+
+Place the files from the original research archive in the following locations without rerunning training:
+
+| Path relative to the checkout | Purpose |
+|---|---|
+| advanced.joblib | Previous baseline |
+| final_model/selected.pt | Tuned DarijaBERT final block and head |
+| final_model/lr.joblib | Fitted final logistic regression pipeline |
+| ../.models/darijabert-mix/ | Full pretrained base and tokenizer |
+
+The verified base is SI2M-Lab/DarijaBERT-mix revision 68e4e7b88767fa9bc6ad5ce1c602c405ab3bfff7. The model directory can be overridden using NABRA_BASE_MODEL.
+
+~~~bash
+docker compose build
+docker compose up -d --no-build --wait --wait-timeout 150
+~~~
+
+Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for API documentation. Stop the local service using docker compose stop. With prebuilt images and local model assets, the sentiment runtime works offline. The optional Whisper model is separate.
+
+## Native development
+
+Install Python 3.12, FFmpeg and Node.js 22. From the application checkout:
+
+~~~bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install --extra-index-url https://download.pytorch.org/whl/cpu -r docs/week6-environment.txt
+(cd web && npm ci && npm run build)
+export HF_HUB_OFFLINE=1
+export BASE_MODEL="$(realpath ../.models/darijabert-mix)"
+python -m uvicorn service:app --host 127.0.0.1 --port 8000
+~~~
+
+Set NABRA_MODEL=baseline to use the previous classical model. The active final ensemble is the default.
+
+## Verification and research
+
+See [Week 6 status](docs/STATUS.md) for measured results and limitations, and the [research snapshot guide](final_model/GUIDE.md) for model methodology. Verification requires the original test and comparison CSVs provided separately in the research archive.
+
+~~~bash
+python docs/verify_container.py
+NABRA_MODEL=baseline python checks.py
+~~~
+
+The research sources are preserved for academic reproducibility. Datasets, individual predictions, trained binaries, derived feature caches and personal feedback are distributed separately from this source repository. The original local archive also contains the academic notebooks and reports.
+
+Datasets include ohidaoui/darija-reviews and the Moroccan Arabic Corpus by Garouani and Kharroubi. Use their applicable licenses when acquiring data.
+
+## Future work
+
+Social media and e-commerce integrations, product-level sentiment analysis, and evidence-based AI suggestions for merchants.
+
+**Author** — Noureddine Tahadout
