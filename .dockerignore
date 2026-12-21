@@ -26,3 +26,6 @@
 !frontend/public/
 !frontend/public/licenses/
 !frontend/public/licenses/alexandria.txt
+
+!frontend/src/components/
+!frontend/src/components/VoiceRecorder.tsx

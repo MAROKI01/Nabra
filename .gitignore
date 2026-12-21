@@ -44,3 +44,12 @@ research/experiments/ensemble/*.json
 models/*
 !models/README.md
 .archive-metadata/
+
+# Local voice recordings and speech test fixtures
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.webm
+*.aac

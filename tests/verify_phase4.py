@@ -195,7 +195,9 @@ if __name__ == "__main__":
     env = dict(os.environ, NABRA_MODEL="ensemble", HF_HUB_OFFLINE="1", OMP_NUM_THREADS="2",
                OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
     start = time.perf_counter()
-    with open(ROOT / "docs/phase4-server.log", "w") as log:
+    output_dir = Path(os.getenv("NABRA_PHASE4_OUTPUT_DIR", ROOT / "docs"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with open(output_dir / "phase4-server.log", "w") as log:
         server = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app",
             "--host", "127.0.0.1", "--port", str(PORT), "--no-access-log"], cwd=ROOT,
             env=env, stdout=log, stderr=log)
@@ -219,5 +221,5 @@ if __name__ == "__main__":
         finally:
             server.terminate()
             server.wait(timeout=15)
-            (ROOT / "docs/phase4-results.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+            (output_dir / "phase4-results.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     print(json.dumps(report, indent=2))

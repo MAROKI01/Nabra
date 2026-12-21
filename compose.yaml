@@ -6,10 +6,17 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       NABRA_MODEL: ${NABRA_MODEL:-ensemble}
+      WHISPER_MODEL: /models/whisper-tiny
     volumes:
       - type: bind
         source: ${NABRA_BASE_MODEL:-../.models/darijabert-mix}
         target: /models/darijabert-mix
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NABRA_WHISPER_MODEL:-../.models/whisper-tiny}
+        target: /models/whisper-tiny
         read_only: true
         bind:
           create_host_path: false

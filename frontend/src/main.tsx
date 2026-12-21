@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {AudioLines, ArrowRight, ChevronDown, Download, FileUp, Mic, Search, Trash2, LoaderCircle, MessageSquareText, Smile, Meh, Frown, Plus, X} from 'lucide-react'
 import '@fontsource-variable/manrope/index.css'
 import './style.css'
+import {VoiceRecorder} from './components/VoiceRecorder'
 
 type Row = {text:string, sentiment:string, scores:Record<string,number>}
 type Impact = {word:string, change:number}
@@ -133,6 +134,7 @@ function App() {
   const [error,setError] = useState('')
   const [filter,setFilter] = useState('all')
   const [query,setQuery] = useState('')
+  const [recorderKey,setRecorderKey] = useState(0)
   const reviews = draft.split('\n').map(t=>t.trim()).filter(Boolean)
   const visible = rows.filter(r=>(filter==='all'||r.sentiment===filter)&&r.text.toLowerCase().includes(query.toLowerCase()))
   function resetFilters() { setFilter('all'); setQuery('') }
@@ -142,12 +144,12 @@ function App() {
     setNotice('')
     if (!file && (reviews.length>500 || reviews.some(t=>Array.from(t).length>2000))) {
       setError('Use up to 500 reviews with at most 2,000 characters per line.')
-      return
+      return false
     }
     const audio = path==='transcribe'
     if (file && file.size>(audio?10000000:5000000)) {
       setError(audio?'Choose an audio file up to 10 MB.':'Choose a spreadsheet up to 5 MB.')
-      return
+      return false
     }
     setBusy(audio?'Transcribing audio…':file?'Analyzing file…':`Analyzing ${reviews.length} review${reviews.length===1?'':'s'}…`)
     try {
@@ -166,7 +168,8 @@ function App() {
         if (!file) setDraft('')
         setNotice(`Analyzed ${added.length} review${added.length===1?'':'s'}.`)
       }
-    } catch (e) {setError((e as Error).message)}
+      return true
+    } catch (e) {setError((e as Error).message);return false}
     finally {setBusy('')}
   }
   return <>
@@ -181,9 +184,10 @@ function App() {
           <div className="wrap examples">Try <span className="sr">an example</span>{examples.map(text=><button key={text} disabled={!!busy} onClick={()=>edit([draft,text].filter(Boolean).join('\n'))}><Plus/><bdi>{text}</bdi></button>)}</div>
           <button className="primary" disabled={!!busy||!reviews.length} onClick={()=>run('batch')}>{busy?<><LoaderCircle className="spin"/>{busy}</>:<>Analyze reviews <ArrowRight/></>}</button>
           <div className="wrap files">{['import','transcribe'].map(path=><label key={path}>
-            {path==='import'?<><FileUp/>Import CSV or Excel</>:<><Mic/>Transcribe audio</>}
+            {path==='import'?<><FileUp/>Import CSV or Excel</>:<><Mic/>Upload audio</>}
             <input type="file" disabled={!!busy} accept={path==='import'?'.xlsx,.csv':'audio/*'} onChange={e=>{const file=e.target.files?.[0];if(file)run(path,file);e.target.value=''}}/>
           </label>)}</div>
+          <VoiceRecorder key={recorderKey} disabled={!!busy} onTranscribe={file=>run('transcribe',file)}/>
           <p>Use a text or review column (5 MB max). Audio up to 30 seconds.</p>
           <div role="status">{busy?'Large requests can take a minute or more.':notice}</div>
           {error && <div role="alert">{error}<button aria-label="Dismiss error" onClick={()=>setError('')}><X/></button></div>}
@@ -197,7 +201,7 @@ function App() {
             <option value="all">All sentiments</option>{labels.map(l=><option value={l} key={l}>{l}</option>)}
           </select>
           <button disabled={!visible.length} onClick={()=>download(visible)}><Download/>Export CSV</button>
-          <button disabled={!rows.length||!!busy} onClick={()=>{setRows([]);resetFilters();edit('')}}><Trash2/>Clear session</button>
+          <button disabled={!rows.length||!!busy} onClick={()=>{setRows([]);resetFilters();edit('');setRecorderKey(k=>k+1)}}><Trash2/>Clear session</button>
         </div>
         {visible.length?visible.map(row=><Detail key={row.id} row={row}/>):<div className="empty"><MessageSquareText/>{rows.length?<><span>No matching reviews.</span><button onClick={resetFilters}>Reset filters</button></>:'Analyze reviews to see scores and word impact here.'}</div>}
         {!!rows.length && <p>Results last until you refresh. Export CSV to keep a copy.</p>}
@@ -206,4 +210,3 @@ function App() {
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
-
