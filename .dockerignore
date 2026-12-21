@@ -29,3 +29,5 @@
 
 !frontend/src/components/
 !frontend/src/components/VoiceRecorder.tsx
+
+!backend/app/speech.py

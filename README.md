@@ -19,7 +19,7 @@ The same 127 reference labels were reproduced through fresh CPU inference, FastA
 - Analyze individual or multiline reviews and import CSV/XLSX files.
 - Examine sentiment scores and word-removal explanations.
 - Track the satisfaction index, filter reviews and export results.
-- Record voice in the browser, preview it, and transcribe locally with Whisper. Audio upload also supports common formats.
+- Record voice in the browser, preview it, and transcribe locally with fihrIA-ASR (Moroccan Darija). Audio upload also supports common formats.
 - Run locally using the React frontend, FastAPI backend and CPU-only Docker image.
 
 ## Project structure
@@ -46,14 +46,17 @@ Place the files from the original research archive in the following locations wi
 | models/ensemble/selected.pt | Tuned DarijaBERT final block and head |
 | models/ensemble/lr.joblib | Fitted final logistic regression pipeline |
 | ../.models/darijabert-mix/ | Full pretrained base and tokenizer |
-| ../.models/whisper-tiny/ | Offline speech recognition model and tokenizer |
+| ../.models/whisper-tiny/ | Alternative offline Whisper model and tokenizer |
+| ../.models/fihria-asr-0.6b/ | Quantized Darija ASR and audio projector |
+| ../.models/llama-b13572/ | CPU inference engine for Darija ASR |
 
 The verified base is SI2M-Lab/DarijaBERT-mix revision 68e4e7b88767fa9bc6ad5ce1c602c405ab3bfff7. The model directory can be overridden using NABRA_BASE_MODEL.
 
-Provision the pinned multilingual Whisper-tiny snapshot once using the following command. It verifies each file by SHA-256 and reuses valid local files. Set NABRA_WHISPER_MODEL to override its Docker bind mount.
+Provision both pinned offline speech models and the CPU inference engine once. The scripts verify SHA-256 hashes and reuse valid local files. fihrIA-ASR 0.6B is the default Darija recognizer. Set NABRA_ASR=whisper to explicitly select Whisper-tiny.
 
 ~~~bash
 python3.12 scripts/download_whisper.py
+python3.12 scripts/download_darija_asr.py
 ~~~
 
 ~~~bash
@@ -61,7 +64,7 @@ docker compose build
 docker compose up -d --no-build --wait --wait-timeout 150
 ~~~
 
-Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for API documentation. Stop the local service using docker compose stop. With prebuilt images and local model assets, the sentiment runtime works offline. Whisper also runs offline using the read-only local model mount. For recording, use localhost or HTTPS and grant microphone permission. Record up to 30 seconds, replay or discard the clip, transcribe, then check/edit the transcript before analysis. Upload limit is 10 MB. Tested formats are WAV, MP3, OGG/Opus, FLAC, WebM/Opus and M4A/AAC. Speech recognition can make mistakes, especially with dialect and background noise.
+Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for API documentation. Stop the local service using docker compose stop. With prebuilt images and local model assets, the sentiment runtime works offline. Both speech engines run offline using read-only local model mounts. For recording, use localhost or HTTPS and grant microphone permission. Record up to 30 seconds, replay or discard the clip, transcribe, then check/edit the transcript before analysis. Upload limit is 10 MB. Tested formats are WAV, MP3, OGG/Opus, FLAC, WebM/Opus and M4A/AAC. Speech recognition can make mistakes, especially with dialect and background noise.
 
 ## Native development
 
@@ -75,6 +78,8 @@ pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/re
 export HF_HUB_OFFLINE=1
 export BASE_MODEL="$(realpath ../.models/darijabert-mix)"
 export WHISPER_MODEL="$(realpath ../.models/whisper-tiny)"
+export FIHRIA_MODEL_DIR="$(realpath ../.models/fihria-asr-0.6b)"
+export LLAMA_MTMD_CLI="$(realpath ../.models/llama-b13572/llama-mtmd-cli)"
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ~~~
 

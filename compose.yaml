@@ -7,6 +7,9 @@ services:
     environment:
       NABRA_MODEL: ${NABRA_MODEL:-ensemble}
       WHISPER_MODEL: /models/whisper-tiny
+      NABRA_ASR: ${NABRA_ASR:-fihria}
+      FIHRIA_MODEL_DIR: /models/fihria-asr-0.6b
+      LLAMA_MTMD_CLI: /opt/llama/llama-mtmd-cli
     volumes:
       - type: bind
         source: ${NABRA_BASE_MODEL:-../.models/darijabert-mix}
@@ -17,6 +20,18 @@ services:
       - type: bind
         source: ${NABRA_WHISPER_MODEL:-../.models/whisper-tiny}
         target: /models/whisper-tiny
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NABRA_FIHRIA_MODEL:-../.models/fihria-asr-0.6b}
+        target: /models/fihria-asr-0.6b
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NABRA_LLAMA_BIN:-../.models/llama-b13572}
+        target: /opt/llama
         read_only: true
         bind:
           create_host_path: false

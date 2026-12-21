@@ -1,7 +1,4 @@
 import csv,io,os,subprocess,zipfile
-from functools import lru_cache
-from pathlib import Path
-from threading import Lock
 import logging
 from .inference import ROOT, load_predictor
 import numpy as np
@@ -9,6 +6,7 @@ from fastapi import FastAPI,UploadFile,HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field
 from .features import clean,labels
+from .speech import active_speech_model, transcribe_speech
 
 app=FastAPI(title='Nabra')
 predictor=load_predictor()
@@ -27,7 +25,7 @@ def analyze(texts):
 
 @app.get('/health')
 def health():
-    return {'status':'ready','model':predictor.mode,'version':predictor.version,'weights':predictor.weights}
+    return {'status':'ready','model':predictor.mode,'version':predictor.version,'weights':predictor.weights,'speech_model':active_speech_model()}
 
 @app.post('/predict')
 def predict(review:Review):
@@ -75,25 +73,7 @@ def upload(file:UploadFile):
         raise HTTPException(422,'Upload a UTF-8 CSV or XLSX with a text or review column.')
     return analyze(reviews)
 
-# Speech model files are provisioned separately and opened from local storage only.
-_whisper_lock = Lock()
 _logger = logging.getLogger(__name__)
-
-@lru_cache(maxsize=1)
-def whisper():
-    from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
-    model_path = Path(os.getenv('WHISPER_MODEL', ROOT.parent / '.models' / 'whisper-tiny'))
-    if not model_path.is_dir():
-        raise FileNotFoundError('Local Whisper model directory is missing')
-    model = AutoModelForSpeechSeq2Seq.from_pretrained(
-        model_path, local_files_only=True, use_safetensors=True
-    )
-    processor = AutoProcessor.from_pretrained(model_path, local_files_only=True)
-    model.eval()
-    return pipeline(
-        'automatic-speech-recognition', model=model, tokenizer=processor.tokenizer,
-        feature_extractor=processor.feature_extractor, device=-1
-    )
 
 @app.post('/transcribe')
 def transcribe(file:UploadFile):
@@ -112,11 +92,9 @@ def transcribe(file:UploadFile):
     if not 0<len(samples)<=480000:
         raise HTTPException(422,'Choose an audio clip up to 30 seconds.')
     try:
-        with _whisper_lock:
-            result = whisper()(samples, generate_kwargs={'language':'ar','task':'transcribe'})
-        return {'text':result['text'].strip()}
+        return {'text':transcribe_speech(samples)}
     except Exception:
         _logger.exception('Offline speech transcription failed')
-        raise HTTPException(503,'Whisper unavailable. Check the local model directory and dependencies.')
+        raise HTTPException(503,'Offline speech model unavailable. Check the local model files.')
 
 app.mount('/',StaticFiles(directory=ROOT / 'frontend' / 'dist',html=True),name='web')

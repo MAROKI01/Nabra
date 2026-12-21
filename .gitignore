@@ -53,3 +53,6 @@ models/*
 *.flac
 *.webm
 *.aac
+
+# Quantized speech models (local only)
+*.gguf
