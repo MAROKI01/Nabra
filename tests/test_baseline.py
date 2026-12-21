@@ -2,7 +2,11 @@ import io, time, wave, json
 import numpy as np
 from openpyxl import Workbook
 from fastapi.testclient import TestClient
-from service import app
+from pathlib import Path
+import sys
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from backend.app.main import app
 client=TestClient(app)
 assert client.get('/').status_code==200
 assert client.get('/health').status_code==200
@@ -24,7 +28,7 @@ assert client.post('/import',files={'file':('a.csv',b'unknown\na')}).status_code
 assert client.post('/transcribe',files={'file':('bad.wav',b'broken')}).status_code==422
 import pandas as pd
 times=[]
-for row in pd.read_csv('advanced_predictions.csv',keep_default_na=False).itertuples():
+for row in pd.read_csv(ROOT / 'research/experiments/legacy/advanced_predictions.csv',keep_default_na=False).itertuples():
     start=time.perf_counter()
     assert client.post('/predict',json={'text':row.text}).json()['sentiment']==row.prediction
     times.append(1000*(time.perf_counter()-start))

@@ -7,8 +7,8 @@ from threading import Lock
 import joblib
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
-SNAPSHOT = ROOT / "final_model"
+ROOT = Path(__file__).resolve().parents[2]
+SNAPSHOT = ROOT / "models" / "ensemble"
 BASE_REPO = "SI2M-Lab/DarijaBERT-mix"
 BASE_REVISION = "68e4e7b88767fa9bc6ad5ce1c602c405ab3bfff7"
 CLASS_IDS = [0, 1, 2]
@@ -25,7 +25,7 @@ class Baseline:
     weights = {"MAC": 0.5, "normalized": 0.5}
 
     def __init__(self):
-        self.models, self.blend_weights = joblib.load(ROOT / "advanced.joblib")
+        self.models, self.blend_weights = joblib.load(ROOT / "models" / "baseline" / "advanced.joblib")
         for model in self.models:
             check_class_order(model)
 

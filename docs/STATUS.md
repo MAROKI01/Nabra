@@ -205,3 +205,19 @@ Phase 7 hosted deployment requires owner selection of hosting target and authori
 ### Typography refinement after Phase 6
 
 Alexandria Variable 5.3.1 (SIL OFL 1.1) is bundled for Arabic codepoints only, with Manrope retained for Latin script. The font and license are served from the local production image. Updated image sha256:c7fcf137c7079670e103f76196bbcb5ff4f540a834a6440205c464ce043df544 rebuilt and healthy. Browser confirmed Arabic logo, review and mixed-script results rendered with the new font. Batch parity 127/127 (23.27 s), all nine original research checksums passed. The original verified Phase 6 recovery archive remains available with its earlier typography.
+
+### Repository organization
+
+The source tree was reorganized after the initial GitHub submission. Use the root README for the current commands. Earlier phase logs retain the original paths as recorded at the time.
+
+- backend/app/main.py is the FastAPI entry point (backend.app.main:app).
+- backend/requirements.txt is the verified runtime dependency lock.
+- frontend/src contains the React application and styles.
+- research/experiments/legacy retains the older experiment scripts, manifests, notebooks, local datasets and outputs in their original relative layout.
+- research/experiments/ensemble retains the original final_model research snapshot.
+- models/baseline and models/ensemble contain local byte-identical runtime copies, with the original artifacts retained in the research snapshots.
+- tests contains verification scripts. Academic PDF/TeX and PowerPoint artifacts are retained locally in docs/reports and docs/presentations.
+- Root features.py re-exports the historical preprocessing functions for compatibility with the saved joblib models.
+
+Verified the native frontend build (identical hashed JS, CSS and font assets), baseline regression suite, and fresh Week 5 inference (127/127 for each component and the ensemble). The rebuilt Compose image became healthy and both /predict and /batch matched 127/127 reference labels. Test accuracy, macro F1 and neutral recall remain 77.95%, 72.48% and 55.56%. The original nine checksums and three runtime-copy checks passed using ../.week6-tools/research-reorganized.sha256. All private artifacts remain excluded from Git. The Phase 6 recovery archive retains its original self-contained directory layout.
+Offline container with network=none: healthy; batch parity 127/127 (29.92 s), HTTP checks and all checksums passed.

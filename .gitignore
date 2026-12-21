@@ -6,8 +6,8 @@
 .env.*
 !.env.example
 # Frontend output and dependencies
-web/node_modules/
-web/dist/
+frontend/node_modules/
+frontend/dist/
 # Research inputs, outputs, and model assets
 data/
 results/
@@ -39,4 +39,8 @@ results/
 .week6-tools/
 
 # Per-review prediction arrays
-final_model/*.json
+research/experiments/ensemble/*.json
+
+models/*
+!models/README.md
+.archive-metadata/

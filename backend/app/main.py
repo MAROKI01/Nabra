@@ -1,11 +1,11 @@
 import csv,io,os,subprocess,zipfile
 from functools import lru_cache
-from inference import ROOT, load_predictor
+from .inference import ROOT, load_predictor
 import numpy as np
 from fastapi import FastAPI,UploadFile,HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field
-from features import clean,labels
+from .features import clean,labels
 
 app=FastAPI(title='Nabra')
 predictor=load_predictor()
@@ -98,4 +98,4 @@ def transcribe(file:UploadFile):
     except Exception:
         raise HTTPException(503,'Whisper unavailable. Check the model download and dependencies.')
 
-app.mount('/',StaticFiles(directory=ROOT / 'web' / 'dist',html=True),name='web')
+app.mount('/',StaticFiles(directory=ROOT / 'frontend' / 'dist',html=True),name='web')

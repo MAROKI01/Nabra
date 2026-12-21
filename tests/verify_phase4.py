@@ -174,8 +174,8 @@ def main(client, pid):
     check("four concurrent requests", [row["sentiment"] for row in results] == report["sample_sentiments"][:4])
     report["latency_ms"]["concurrent_4_total"] = round((time.perf_counter() - start)*1000, 2)
 
-    test = pd.read_csv(ROOT / "final_model/test.csv", keep_default_na=False)
-    ref = pd.read_csv(ROOT / "final_model/comparison.csv")
+    test = pd.read_csv(ROOT / "research/experiments/ensemble/test.csv", keep_default_na=False)
+    ref = pd.read_csv(ROOT / "research/experiments/ensemble/comparison.csv")
     joined = test.merge(ref, on="row_id", validate="one_to_one", suffixes=("", "_reference"))
     assert len(joined) == len(test) == len(ref) == 127
     assert np.array_equal(joined.label_id, joined.label_id_reference)
@@ -196,7 +196,7 @@ if __name__ == "__main__":
                OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
     start = time.perf_counter()
     with open(ROOT / "docs/phase4-server.log", "w") as log:
-        server = subprocess.Popen([sys.executable, "-m", "uvicorn", "service:app",
+        server = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app",
             "--host", "127.0.0.1", "--port", str(PORT), "--no-access-log"], cwd=ROOT,
             env=env, stdout=log, stderr=log)
         try:

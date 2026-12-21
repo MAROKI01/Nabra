@@ -9,10 +9,10 @@ from sklearn.metrics import confusion_matrix, f1_score
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
-from service import app
-from features import labels
+from backend.app.main import app
+from backend.app.features import labels
 
-snapshot = root / "final_model"
+snapshot = root / "research/experiments/ensemble"
 test = pd.read_csv(snapshot / "test.csv", keep_default_na=False)
 reference = pd.read_csv(snapshot / "comparison.csv")
 rows = test.merge(reference, on="row_id", validate="one_to_one",

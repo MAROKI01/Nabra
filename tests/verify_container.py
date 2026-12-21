@@ -11,7 +11,7 @@ from sklearn.metrics import confusion_matrix, f1_score
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://127.0.0.1:8000")
-parser.add_argument("--data", type=Path, default=Path(__file__).resolve().parents[1] / "final_model")
+parser.add_argument("--data", type=Path, default=Path(__file__).resolve().parents[1] / "research/experiments/ensemble")
 parser.add_argument("--batch-only", action="store_true")
 args = parser.parse_args()
 labels = ["negative", "neutral", "positive"]

@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
-snapshot = Path(__file__).resolve().parents[1] / "final_model"
+snapshot = Path(__file__).resolve().parents[1] / "research/experiments/ensemble"
 os.chdir(snapshot)
 sys.path.insert(0, str(snapshot))
 start = time.perf_counter()
