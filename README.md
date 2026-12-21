@@ -86,9 +86,15 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
 Set NABRA_MODEL=baseline to use the previous classical model. The active final ensemble is the default.
 
+The runtime ensemble also normalizes a small set of standalone Darija negation variants in Arabic and Arabizi before inference. The original 60/40 probability blend and model files are preserved. Set `NABRA_NEGATION=off` to reproduce the original Week 5 inference pipeline without this normalization. Both modes reproduced the 127 reference predictions; see [the verification log](docs/STATUS.md).
+
+The default preprocessing revision also handles expressive repeated letters in known sentiment words, selected Arabic and Arabizi spelling variants, unambiguous standalone slang and emoji-only opinions. An explicit contrast can trigger a mixed-opinion indicator when the two clauses receive opposing predictions. Reviews with a leading model score below 50% are marked uncertain. These indicators retain the ensemble's three-class decision and satisfaction-index calculation. Set `NABRA_PREPROCESSING=off` to return to the negation-only revision.
+
 ## Saved session
 
 Nabra saves reviewed text, prediction scores, cached word impacts and the unfinished draft in the browser's local storage, separated by active model version. Reopen the same browser and URL to continue. Clear session removes the active saved history. Raw recordings remain temporary; transcripts are saved in the editor. No server-side customer history is maintained. Browser storage is limited and can be deleted by clearing site data or private browsing. Export CSV for a separate copy.
+
+When upgrading from the original Week 5 runtime or negation-only revision, Nabra refreshes saved review scores, retains their identifiers and draft, and recalculates word impacts on demand. The earlier versions' local history is retained for rollback.
 
 ## Verification and research
 
@@ -96,6 +102,8 @@ See [Week 6 status](docs/STATUS.md) for measured results and limitations, and th
 
 ~~~bash
 python tests/verify_container.py
+python tests/verify_negation.py
+python tests/verify_preprocessing.py
 NABRA_MODEL=baseline python tests/test_baseline.py
 ~~~
 

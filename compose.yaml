@@ -6,6 +6,8 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       NABRA_MODEL: ${NABRA_MODEL:-ensemble}
+      NABRA_NEGATION: ${NABRA_NEGATION:-on}
+      NABRA_PREPROCESSING: ${NABRA_PREPROCESSING:-on}
       WHISPER_MODEL: /models/whisper-tiny
       NABRA_ASR: ${NABRA_ASR:-fihria}
       FIHRIA_MODEL_DIR: /models/fihria-asr-0.6b

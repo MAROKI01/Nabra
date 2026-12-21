@@ -51,9 +51,34 @@ function snapshot(w) {
 }
 const count=w=>w.document.querySelectorAll('summary').length
 const draft=w=>w.document.querySelector('#input').value
-const sessionKey='nabra.session.v1.week5-darijabert-v4-lr-v3'
+const legacyKey='nabra.session.v1.week5-darijabert-v4-lr-v3'
+const negationKey=legacyKey+'-negation-v1'
+const sessionKey=negationKey+'-preprocessing-v1'
 
 ;(async()=>{
+  // Existing sessions are refreshed with the revised model without losing
+  // review IDs, drafts or the original cache.
+  const legacy=JSON.stringify({schema:1,rows:[{id:7,text:'ماخدامش',sentiment:'positive',
+    scores:{positive:.516,neutral:.17,negative:.314},explanation:[{word:'ماخدامش',change:.06}]}],
+    draft:'unfinished draft',nextId:8})
+  let migrated=open({[legacyKey]:legacy,[negationKey]:legacy})
+  await until(migrated,()=>migrated.document.querySelector('.model') && count(migrated)===1)
+  const refreshed=JSON.parse(migrated.localStorage.getItem(sessionKey))
+  assert.equal(refreshed.rows[0].sentiment,'negative')
+  assert.equal(refreshed.rows[0].id,7)
+  assert.equal(refreshed.rows[0].explanation,undefined)
+  assert.equal(draft(migrated),'unfinished draft')
+  assert.equal(migrated.localStorage.getItem(legacyKey),legacy)
+  assert.equal(migrated.localStorage.getItem(negationKey),legacy)
+  await click(migrated,'Clear session')
+  const cleared=snapshot(migrated)
+  migrated.close()
+  migrated=open(cleared)
+  await until(migrated,()=>migrated.document.querySelector('.model'))
+  assert.equal(count(migrated),0)
+  assert.equal(draft(migrated),'')
+  migrated.close()
+
   let w=open()
   await click(w,'منتوج زوين بزاف')
   await click(w,'ma3jebnich')
@@ -98,7 +123,9 @@ const sessionKey='nabra.session.v1.week5-darijabert-v4-lr-v3'
   await until(w,()=>count(w)===3)
   await click(w,'Clear session')
   await until(w,()=>count(w)===0)
-  assert.equal(w.localStorage.getItem(sessionKey),null)
+  if (w.localStorage.getItem(legacyKey)!==null || w.localStorage.getItem(negationKey)!==null)
+    assert.deepEqual(JSON.parse(w.localStorage.getItem(sessionKey)),{schema:1,rows:[],draft:'',nextId:0})
+  else assert.equal(w.localStorage.getItem(sessionKey),null)
   const erased=snapshot(w)
   w.close()
   w=open(erased)

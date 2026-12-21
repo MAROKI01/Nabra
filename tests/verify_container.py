@@ -39,6 +39,8 @@ with httpx.Client(base_url=args.url, timeout=180) as client:
     predicted = np.array([labels.index(item["sentiment"]) for item in batch])
     assert np.array_equal(predicted, rows.Selected), rows.loc[predicted != rows.Selected, "row_id"].tolist()
     print(f"Batch parity 127/127 in {time.perf_counter()-start:.2f}s", flush=True)
+    print("Mixed opinions:", sum(bool(item.get("mixed_sentiment")) for item in batch),
+          "Uncertain (leading score < 50%):", sum(max(item["scores"].values()) < 0.5 for item in batch), flush=True)
     if not args.batch_only:
         max_difference = 0
         for row in batch:
@@ -47,6 +49,7 @@ with httpx.Client(base_url=args.url, timeout=180) as client:
             single = response.json()
             assert single["sentiment"] == row["sentiment"]
             assert single["text"] == row["text"]
+            assert single.get("mixed_sentiment") == row.get("mixed_sentiment")
             assert np.isclose(sum(single["scores"].values()), 1)
             max_difference = max(max_difference, max(abs(single["scores"][k]-row["scores"][k]) for k in labels))
         assert max_difference <= 1e-4

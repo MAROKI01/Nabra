@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field
 from .features import clean,labels
 from .speech import active_speech_model, transcribe_speech
+from .preprocessing import contrast_clauses
 
 app=FastAPI(title='Nabra')
 predictor=load_predictor()
@@ -21,7 +22,16 @@ def probabilities(texts):
 def analyze(texts):
     if not 1<=len(texts)<=500 or any(len(t)>2000 or not clean(t) for t in texts):
         raise HTTPException(422,'Use 1–500 nonblank reviews of at most 2,000 characters each.')
-    return [dict(text=t,sentiment=labels[p.argmax()],scores=dict(zip(labels,p.tolist()))) for t,p in zip(texts,probabilities(texts))]
+    results = [dict(text=t,sentiment=labels[p.argmax()],scores=dict(zip(labels,p.tolist()))) for t,p in zip(texts,probabilities(texts))]
+    if getattr(predictor, 'preprocessing_enabled', False):
+        pairs = [(i, pair) for i, text in enumerate(texts) if (pair := contrast_clauses(text))]
+        if pairs:
+            clauses = [clause for _, pair in pairs for clause in pair]
+            predictions = probabilities(clauses).argmax(axis=1)
+            for (i, _), first, second in zip(pairs, predictions[::2], predictions[1::2]):
+                if {first, second} == {0, 2}:
+                    results[i]['mixed_sentiment'] = True
+    return results
 
 @app.get('/health')
 def health():

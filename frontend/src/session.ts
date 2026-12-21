@@ -1,17 +1,21 @@
 import {useEffect, useRef, useState} from 'react'
 
 export type Impact = {word:string, change:number}
-export type Row = {text:string, sentiment:string, scores:Record<string,number>}
+export type Row = {text:string, sentiment:string, scores:Record<string,number>, mixed_sentiment?:boolean}
 export type SavedRow = Row & {id:number, explanation?:Impact[]}
 type Session = {schema:1, rows:SavedRow[], draft:string, nextId:number}
 
 const LAST_MODEL = 'nabra.last-model.v1'
 const PREFIX = 'nabra.session.v1.'
 const DEFAULT_MODEL = 'week5-darijabert-v4-lr-v3'
+const NEGATION_MODEL = DEFAULT_MODEL + '-negation-v1'
+const PREPROCESSING_MODEL = NEGATION_MODEL + '-preprocessing-v1'
 const labels = ['positive','neutral','negative']
 
 const emptySession = ():Session => ({schema:1, rows:[], draft:'', nextId:0})
 const keyFor = (version:string) => PREFIX + version
+const previousVersions = (version:string) => version===PREPROCESSING_MODEL
+  ? [NEGATION_MODEL,DEFAULT_MODEL] : version===NEGATION_MODEL ? [DEFAULT_MODEL] : []
 
 export function lastModel() {
   try { return localStorage.getItem(LAST_MODEL) || DEFAULT_MODEL }
@@ -28,6 +32,7 @@ function validRow(row:SavedRow) {
     typeof row.text==='string' && labels.includes(row.sentiment) &&
     row.scores && labels.every(label=>Number.isFinite(row.scores[label]) &&
       row.scores[label]>=0 && row.scores[label]<=1) &&
+    (row.mixed_sentiment===undefined || typeof row.mixed_sentiment==='boolean') &&
     (row.explanation===undefined || Array.isArray(row.explanation) &&
       row.explanation.every(impact=>impact && typeof impact.word==='string' &&
         Number.isFinite(impact.change)))
@@ -44,6 +49,36 @@ function restore(raw:string|null):Session {
     throw Error('Invalid saved session')
   }
   return value
+}
+
+// Carry the existing review history and draft into the revised inference
+// version. Recompute scores and discard stale explanation values.
+export async function migrateSession(version:string, analyze:(reviews:string[])=>Promise<Row[]>) {
+  const sources = previousVersions(version)
+  if (!sources.length) return
+  const key = keyFor(version)
+  let raw:string|null
+  let source:string|undefined
+  try {
+    if (localStorage.getItem(key)!==null) return
+    source = sources.find(candidate=>localStorage.getItem(keyFor(candidate))!==null)
+    raw = source ? localStorage.getItem(keyFor(source)) : null
+  } catch { return }
+  if (!raw || !source) return
+  const previous = restore(raw)
+  const rows:SavedRow[] = []
+  for (let start=0;start<previous.rows.length;start+=500) {
+    const chunk = previous.rows.slice(start,start+500)
+    const results = await analyze(chunk.map(row=>row.text))
+    if (results.length!==chunk.length || results.some((row,i)=>row.text!==chunk[i].text))
+      throw Error('Saved reviews could not be refreshed.')
+    rows.push(...results.map((row,i)=>({...row,id:chunk[i].id})))
+  }
+  if (localStorage.getItem(key)===null) {
+    if (localStorage.getItem(keyFor(source))!==raw)
+      throw Error('Saved reviews changed during refresh. Please retry.')
+    localStorage.setItem(key,JSON.stringify({...previous,rows}))
+  }
 }
 
 function load(version:string) {
@@ -86,7 +121,11 @@ export function usePersistentSession(version:string) {
   function clear() {
     const next = emptySession()
     try {
-      localStorage.removeItem(key)
+      // Remember an explicitly cleared migrated session so legacy history
+      // does not automatically reappear on the next reload.
+      if (previousVersions(version).some(source=>localStorage.getItem(keyFor(source))!==null))
+        localStorage.setItem(key,JSON.stringify(next))
+      else localStorage.removeItem(key)
       unsaved.current = false
       setStorageError('')
     } catch {

@@ -79,6 +79,8 @@ details{border-top:1px solid var(--line)}
 summary{padding:16px 0;list-style:none;gap:16px}
 summary::-webkit-details-marker{display:none}
 summary svg{margin-left:auto}
+.review-copy{min-width:0;flex:1}
+.review-flags{display:block;font-size:11px;color:#7b5c20;margin-top:3px}
 details[open] summary svg{transform:rotate(180deg)}
 .tag,.term{font-weight:700;font-size:13px;padding:5px 10px;border-radius:7px;background:var(--tint);color:var(--ink)}
 .tag,.prob{text-transform:capitalize}

@@ -1,10 +1,10 @@
-import React, {useEffect, useRef, useState} from 'react'
+import React, {useCallback, useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {AudioLines, ArrowRight, ChevronDown, Download, FileUp, Mic, Search, Trash2, LoaderCircle, MessageSquareText, Smile, Meh, Frown, Plus, X} from 'lucide-react'
 import '@fontsource-variable/manrope/index.css'
 import './style.css'
 import {VoiceRecorder} from './components/VoiceRecorder'
-import {lastModel, rememberModel, usePersistentSession} from './session'
+import {lastModel, migrateSession, rememberModel, usePersistentSession} from './session'
 import type {Row, Impact, SavedRow} from './session'
 
 type Health = {model:string, version:string, weights:Record<string,number>}
@@ -36,14 +36,14 @@ async function request<T>(path:string, body?:object, signal?:AbortSignal):Promis
   return data
 }
 
-function Model({onHealth}:{onHealth:(health:Health)=>void}) {
+function Model({onHealth}:{onHealth:(health:Health)=>Promise<void>}) {
   const [health,setHealth] = useState<Health>()
   const [failed,setFailed] = useState(false)
   const [attempt,retry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 10000)
-    request<Health>('health',undefined,controller.signal).then(value=>{setHealth(value);onHealth(value)}).catch(() => setFailed(true))
+    request<Health>('health',undefined,controller.signal).then(async value=>{await onHealth(value);setHealth(value)}).catch(() => setFailed(true))
       .finally(() => clearTimeout(timer))
     return () => { clearTimeout(timer); controller.abort() }
   },[attempt,onHealth])
@@ -79,12 +79,15 @@ function Detail({row,onExplained}:{row:SavedRow,onExplained:(id:number,terms:Imp
     }
   }
   return <details onToggle={e => {if (e.currentTarget.open) explain()}}>
-    <summary><span className={'tag '+row.sentiment}>{row.sentiment}</span><bdi>{row.text}</bdi><ChevronDown/></summary>
+    <summary><span className={'tag '+row.sentiment}>{row.sentiment}</span><span className="review-copy"><bdi>{row.text}</bdi>
+      {(row.mixed_sentiment || row.scores[row.sentiment]<0.5) && <small className="review-flags">{[row.mixed_sentiment && 'Mixed opinion',row.scores[row.sentiment]<0.5 && 'Uncertain prediction'].filter(Boolean).join(' · ')}</small>}
+    </span><ChevronDown/></summary>
     <div className="detail">
       <div>{labels.map(label => <div className="prob" key={label}>
         <span>{label}</span><div><div className={label} style={{width:row.scores[label]*100+'%'}}/></div>
         {(row.scores[label]*100).toFixed(1)}%
-      </div>)}</div>
+      </div>)}<p>Leading score: {(row.scores[row.sentiment]*100).toFixed(1)}%. {row.scores[row.sentiment]<0.5?'No class has a majority of the model score.':''}</p>
+      {row.mixed_sentiment && <p>The two contrasting clauses received opposing sentiment predictions.</p>}</div>
       <div><strong>Word impact</strong><p>Change in the predicted score when each word is removed, in percentage points. The first 60 words are tested.</p>
         {loading && <span role="status"><LoaderCircle className="spin"/> Calculating word impact… Long reviews can take 20 seconds or more.</span>}
         {error && <div role="alert">{error} <button onClick={explain}>Retry</button></div>}
@@ -217,9 +220,13 @@ function App() {
   const [health,setHealth] = useState<Health>()
   const [initialModel] = useState(lastModel)
   const version = health?.version || initialModel
+  const onHealth = useCallback(async (value:Health)=>{
+    await migrateSession(value.version,reviews=>request<Row[]>('batch',{reviews}))
+    setHealth(value)
+  },[])
   useEffect(()=>{if (health) rememberModel(health.version)},[health])
   return <>
-    <header><div className="container line"><div className="brand"><AudioLines/>Nabra <span lang="ar">نبرة</span></div><Model onHealth={setHealth}/></div></header>
+    <header><div className="container line"><div className="brand"><AudioLines/>Nabra <span lang="ar">نبرة</span></div><Model onHealth={onHealth}/></div></header>
     <SessionPanel key={version} version={version} modelReady={!!health}/>
   </>
 }

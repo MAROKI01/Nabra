@@ -1,17 +1,42 @@
 """Runtime inference for the two preserved Nabra model families."""
 
 import os
+import re
 from pathlib import Path
 from threading import Lock
 
 import joblib
 import numpy as np
 
+from .features import clean
+from .preprocessing import normalize_darija
+
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT = ROOT / "models" / "ensemble"
 BASE_REPO = "SI2M-Lab/DarijaBERT-mix"
 BASE_REVISION = "68e4e7b88767fa9bc6ad5ce1c602c405ab3bfff7"
 CLASS_IDS = [0, 1, 2]
+
+# Canonical Darija equivalents for standalone complaints. Restrict the
+# rewrite to complete expressions so negated criticism and mixed opinions
+# retain their original context. Both classifiers receive the same text.
+NEGATION_VARIANTS = {
+    "ماخدامش": "ما كيخدمش",
+    "مخدامش": "ما كيخدمش",
+    "ماكيخدمش": "ما كيخدمش",
+    "معجبنيش": "ما عجبنيش",
+    "ماعجبنيش": "ما عجبنيش",
+    "ماعجباتنيش": "ما عجبنيش",
+    "makhdamch": "ma khdamch",
+    "makhdamsh": "ma khdamch",
+    "ma3jebnich": "ma 3jebnich",
+    "ma3jbnich": "ma 3jebnich",
+}
+
+
+def normalize_negation(text):
+    phrase = re.sub(r"\s+", "", clean(text).strip(".!?؟،؛… "))
+    return NEGATION_VARIANTS.get(phrase, text)
 
 
 def check_class_order(model):
@@ -46,6 +71,18 @@ class Ensemble:
         from transformers import AutoModel, AutoTokenizer
 
         self.torch = torch
+        negation_mode = os.getenv("NABRA_NEGATION", "on").lower()
+        if negation_mode not in ("on", "off"):
+            raise ValueError("NABRA_NEGATION must be on or off")
+        self.normalize_negations = negation_mode == "on"
+        preprocessing_mode = os.getenv("NABRA_PREPROCESSING", "on").lower()
+        if preprocessing_mode not in ("on", "off"):
+            raise ValueError("NABRA_PREPROCESSING must be on or off")
+        self.preprocessing_enabled = self.normalize_negations and preprocessing_mode == "on"
+        if self.normalize_negations:
+            self.version += "-negation-v1"
+        if self.preprocessing_enabled:
+            self.version += "-preprocessing-v1"
         torch.set_num_threads(1)
         self.batch_size = int(os.getenv("INFERENCE_BATCH_SIZE", "32"))
         if not 1 <= self.batch_size <= 32:
@@ -76,6 +113,10 @@ class Ensemble:
         self.lock = Lock()
 
     def probabilities(self, texts):
+        if self.preprocessing_enabled:
+            texts = [normalize_darija(text) for text in texts]
+        if self.normalize_negations:
+            texts = [normalize_negation(text) for text in texts]
         chunks = []
         # Serialize transformer calls to bound concurrent CPU and memory usage.
         with self.lock, self.torch.inference_mode():
