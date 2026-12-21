@@ -31,3 +31,5 @@
 !frontend/src/components/VoiceRecorder.tsx
 
 !backend/app/speech.py
+
+!frontend/src/session.ts

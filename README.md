@@ -19,6 +19,7 @@ The same 127 reference labels were reproduced through fresh CPU inference, FastA
 - Analyze individual or multiline reviews and import CSV/XLSX files.
 - Examine sentiment scores and word-removal explanations.
 - Track the satisfaction index, filter reviews and export results.
+- Automatically restore analyzed reviews, scores, cached explanations and unfinished text drafts on reload.
 - Record voice in the browser, preview it, and transcribe locally with fihrIA-ASR (Moroccan Darija). Audio upload also supports common formats.
 - Run locally using the React frontend, FastAPI backend and CPU-only Docker image.
 
@@ -84,6 +85,10 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ~~~
 
 Set NABRA_MODEL=baseline to use the previous classical model. The active final ensemble is the default.
+
+## Saved session
+
+Nabra saves reviewed text, prediction scores, cached word impacts and the unfinished draft in the browser's local storage, separated by active model version. Reopen the same browser and URL to continue. Clear session removes the active saved history. Raw recordings remain temporary; transcripts are saved in the editor. No server-side customer history is maintained. Browser storage is limited and can be deleted by clearing site data or private browsing. Export CSV for a separate copy.
 
 ## Verification and research
 

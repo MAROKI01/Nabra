@@ -4,9 +4,9 @@ import {AudioLines, ArrowRight, ChevronDown, Download, FileUp, Mic, Search, Tras
 import '@fontsource-variable/manrope/index.css'
 import './style.css'
 import {VoiceRecorder} from './components/VoiceRecorder'
+import {lastModel, rememberModel, usePersistentSession} from './session'
+import type {Row, Impact, SavedRow} from './session'
 
-type Row = {text:string, sentiment:string, scores:Record<string,number>}
-type Impact = {word:string, change:number}
 type Health = {model:string, version:string, weights:Record<string,number>}
 const labels = ['positive','neutral','negative']
 const faces = [Smile, Meh, Frown]
@@ -36,17 +36,17 @@ async function request<T>(path:string, body?:object, signal?:AbortSignal):Promis
   return data
 }
 
-function Model() {
+function Model({onHealth}:{onHealth:(health:Health)=>void}) {
   const [health,setHealth] = useState<Health>()
   const [failed,setFailed] = useState(false)
   const [attempt,retry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 10000)
-    request<Health>('health',undefined,controller.signal).then(setHealth).catch(() => setFailed(true))
+    request<Health>('health',undefined,controller.signal).then(value=>{setHealth(value);onHealth(value)}).catch(() => setFailed(true))
       .finally(() => clearTimeout(timer))
     return () => { clearTimeout(timer); controller.abort() }
-  },[attempt])
+  },[attempt,onHealth])
   if (failed) return <button onClick={() => {setFailed(false); retry(attempt+1)}}>Model unavailable · Retry</button>
   if (!health) return <span role="status">Checking model…</span>
   return <div className="model" title={health.version}><i/>
@@ -56,8 +56,8 @@ function Model() {
   </div>
 }
 
-function Detail({row}:{row:Row}) {
-  const [terms,setTerms] = useState<Impact[]>()
+function Detail({row,onExplained}:{row:SavedRow,onExplained:(id:number,terms:Impact[])=>void}) {
+  const terms = row.explanation
   const [error,setError] = useState('')
   const [loading,setLoading] = useState(false)
   const pending = useRef<AbortController>()
@@ -69,7 +69,8 @@ function Detail({row}:{row:Row}) {
     setLoading(true)
     setError('')
     try {
-      setTerms(await request<Impact[]>('explain',{text:row.text},controller.signal))
+      const result = await request<Impact[]>('explain',{text:row.text},controller.signal)
+      onExplained(row.id,result)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -125,10 +126,9 @@ function download(rows:Row[]) {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 
-function App() {
-  const [rows,setRows] = useState<(Row & {id:number})[]>([])
-  const nextId = useRef(0)
-  const [draft,setDraft] = useState('')
+function SessionPanel({version,modelReady}:{version:string,modelReady:boolean}) {
+  const {session,storageError,update,clear} = usePersistentSession(version)
+  const {rows,draft} = session
   const [busy,setBusy] = useState('')
   const [notice,setNotice] = useState('')
   const [error,setError] = useState('')
@@ -138,8 +138,9 @@ function App() {
   const reviews = draft.split('\n').map(t=>t.trim()).filter(Boolean)
   const visible = rows.filter(r=>(filter==='all'||r.sentiment===filter)&&r.text.toLowerCase().includes(query.toLowerCase()))
   function resetFilters() { setFilter('all'); setQuery('') }
-  function edit(value:string) { setDraft(value); setError(''); setNotice('') }
+  function edit(value:string) { update(previous=>({...previous,draft:value})); setError(''); setNotice('') }
   async function run(path:string,file?:File) {
+    if (!modelReady) return false
     setError('')
     setNotice('')
     if (!file && (reviews.length>500 || reviews.some(t=>Array.from(t).length>2000))) {
@@ -158,22 +159,24 @@ function App() {
       if (audio) {
         const {text} = await request<{text:string}>(path,form)
         if (!text) throw Error('No speech detected. Try a clearer clip.')
-        setDraft(s=>[s,text].filter(Boolean).join('\n'))
+        update(previous=>({...previous,draft:[previous.draft,text].filter(Boolean).join('\n')}))
         setNotice('Check the transcript before analyzing.')
       } else {
         const result = await request<Row[]>(path,file?form:{reviews})
-        const added = result.map(row=>({...row,id:nextId.current++}))
-        setRows(old=>[...added,...old])
+        update(previous=>{
+          const added = result.map((row,i)=>({...row,id:previous.nextId+i}))
+          return {...previous,rows:[...added,...previous.rows],
+            draft:file||previous.draft!==draft?previous.draft:'',nextId:previous.nextId+added.length}
+        })
         resetFilters()
-        if (!file) setDraft('')
-        setNotice(`Analyzed ${added.length} review${added.length===1?'':'s'}.`)
+        setNotice(`Analyzed ${result.length} review${result.length===1?'':'s'}.`)
       }
       return true
     } catch (e) {setError((e as Error).message);return false}
     finally {setBusy('')}
   }
   return <>
-    <header><div className="container line"><div className="brand"><AudioLines/>Nabra <span lang="ar">نبرة</span></div><Model/></div></header>
+
     <main className="container">
       <h1>Customer sentiment</h1>
       <p className="lead">Analyze Moroccan Darija feedback in Arabic script, Arabizi or a mix of languages.</p>
@@ -182,12 +185,12 @@ function App() {
           <div className="line"><h2><label htmlFor="input">Add reviews</label></h2><span>{reviews.length} / 500</span></div>
           <textarea id="input" dir="auto" placeholder="Type or paste one review per line…" value={draft} disabled={!!busy} onChange={e=>edit(e.target.value)}/>
           <div className="wrap examples">Try <span className="sr">an example</span>{examples.map(text=><button key={text} disabled={!!busy} onClick={()=>edit([draft,text].filter(Boolean).join('\n'))}><Plus/><bdi>{text}</bdi></button>)}</div>
-          <button className="primary" disabled={!!busy||!reviews.length} onClick={()=>run('batch')}>{busy?<><LoaderCircle className="spin"/>{busy}</>:<>Analyze reviews <ArrowRight/></>}</button>
+          <button className="primary" disabled={!!busy||!modelReady||!reviews.length} onClick={()=>run('batch')}>{busy?<><LoaderCircle className="spin"/>{busy}</>:<>Analyze reviews <ArrowRight/></>}</button>
           <div className="wrap files">{['import','transcribe'].map(path=><label key={path}>
             {path==='import'?<><FileUp/>Import CSV or Excel</>:<><Mic/>Upload audio</>}
-            <input type="file" disabled={!!busy} accept={path==='import'?'.xlsx,.csv':'audio/*'} onChange={e=>{const file=e.target.files?.[0];if(file)run(path,file);e.target.value=''}}/>
+            <input type="file" disabled={!!busy||!modelReady} accept={path==='import'?'.xlsx,.csv':'audio/*'} onChange={e=>{const file=e.target.files?.[0];if(file)run(path,file);e.target.value=''}}/>
           </label>)}</div>
-          <VoiceRecorder key={recorderKey} disabled={!!busy} onTranscribe={file=>run('transcribe',file)}/>
+          <VoiceRecorder key={recorderKey} disabled={!!busy||!modelReady} onTranscribe={file=>run('transcribe',file)}/>
           <p>Use a text or review column (5 MB max). Audio up to 30 seconds.</p>
           <div role="status">{busy?'Large requests can take a minute or more.':notice}</div>
           {error && <div role="alert">{error}<button aria-label="Dismiss error" onClick={()=>setError('')}><X/></button></div>}
@@ -201,12 +204,23 @@ function App() {
             <option value="all">All sentiments</option>{labels.map(l=><option value={l} key={l}>{l}</option>)}
           </select>
           <button disabled={!visible.length} onClick={()=>download(visible)}><Download/>Export CSV</button>
-          <button disabled={!rows.length||!!busy} onClick={()=>{setRows([]);resetFilters();edit('');setRecorderKey(k=>k+1)}}><Trash2/>Clear session</button>
+          <button disabled={(!rows.length&&!draft)||!!busy} onClick={()=>{clear();resetFilters();setError('');setNotice('Saved session cleared.');setRecorderKey(k=>k+1)}}><Trash2/>Clear session</button>
         </div>
-        {visible.length?visible.map(row=><Detail key={row.id} row={row}/>):<div className="empty"><MessageSquareText/>{rows.length?<><span>No matching reviews.</span><button onClick={resetFilters}>Reset filters</button></>:'Analyze reviews to see scores and word impact here.'}</div>}
-        {!!rows.length && <p>Results last until you refresh. Export CSV to keep a copy.</p>}
+        {visible.length?visible.map(row=><Detail key={row.id} row={row} onExplained={(id,terms)=>update(previous=>({...previous,rows:previous.rows.map(item=>item.id===id&&item.text===row.text?{...item,explanation:terms}:item)}))}/>):<div className="empty"><MessageSquareText/>{rows.length?<><span>No matching reviews.</span><button onClick={resetFilters}>Reset filters</button></>:'Analyze reviews to see scores and word impact here.'}</div>}
+        <p className="saved-history">Reviews, explanations and draft are saved in this browser for the active model. Clear session removes this history.</p>
+        {storageError && <div role="alert">{storageError}</div>}
       </section>
     </main>
+  </>
+}
+function App() {
+  const [health,setHealth] = useState<Health>()
+  const [initialModel] = useState(lastModel)
+  const version = health?.version || initialModel
+  useEffect(()=>{if (health) rememberModel(health.version)},[health])
+  return <>
+    <header><div className="container line"><div className="brand"><AudioLines/>Nabra <span lang="ar">نبرة</span></div><Model onHealth={setHealth}/></div></header>
+    <SessionPanel key={version} version={version} modelReady={!!health}/>
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
