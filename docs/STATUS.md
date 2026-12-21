@@ -278,3 +278,56 @@ Contrast detection splits a single explicit contrast and marks mixed sentiment o
 The default runtime version is `week5-darijabert-v4-lr-v3-negation-v1-preprocessing-v1`. Roll back to negation-only with `NABRA_PREPROCESSING=off`, or to original ensemble inference with `NABRA_NEGATION=off`. The original cached history is retained and the latest history is migrated with refreshed scores and mixed-opinion flags. To repeat the staged evaluation now that preprocessing is enabled by default, run `NABRA_PREPROCESSING=off HF_HUB_OFFLINE=1 ../.venv-week6/bin/python ../.week6-tools/evaluate_preprocessing.py`. The private results and previously collected Jumia sample remain outside Git in `../.week6-tools/`. Public regression coverage is provided by `tests/verify_preprocessing.py` and `tests/verify_container.py`.
 
 The final rebuilt Docker image became healthy and passed the preprocessing and negation tests, HTTP checks, all 127 reference labels in both batch and single inference, and all twelve artifact checksums. Batch inference took 26.38 s including contrast inference, with maximum single/batch score delta 0.00004697. The final confusion matrix remained [[35,3,3],[2,10,6],[7,7,54]]. The benchmark contained two mixed-opinion and 44 uncertain indicators. The final ten-review Jumia API retest preserved the corrected labels and the browser displayed the expected indicators. The TypeScript/Vite build, saved-session regression (including migration from the negation-only version) and microphone recording integration test all passed.
+
+### Independent 300-review Jumia evaluation
+
+A separate sample of 300 published Jumia Morocco verified-purchase review bodies was collected through allowed public routes and frozen before inference. It contains 100 positive, 100 neutral and 100 negative text labels, covering 106 products, eight retail categories and 179 review pages. A single AI assistant screened 579 distinct Arabic-script or recognizably Arabizi candidates and annotated sentiment independently of model predictions. Nine unclear or irrelevant entries were excluded. A deterministic product-diverse sample was selected by label. Exact normalized-text overlaps with the earlier Jumia sample and all available research CSV text columns were excluded. The reference labels have not been independently human-adjudicated, and a balanced sample does not estimate the natural class distribution.
+
+| Configuration | Correct | Accuracy | Macro F1 | Neutral recall | Original benchmark parity |
+|---|---:|---:|---:|---:|---:|
+| Original 60/40 ensemble | 155/300 | 51.67% | 48.21% | 18.00% | 127/127 |
+| Negation only | 155/300 | 51.67% | 48.21% | 18.00% | 127/127 |
+| Full preprocessing | 155/300 | 51.67% | 48.21% | 18.00% | 127/127 |
+
+None of the 300 texts matched the current narrow normalization rules, so zero inputs or predicted labels changed. The three modes reproduced the same Jumia confusion matrix [[62,12,26],[49,18,33],[16,9,75]], with negative, neutral and positive recall of 62%, 18% and 75%. The observed gain on this independent balanced convenience sample is 0 percentage points. The earlier targeted diagnostic improvements remain demonstrated, but a broad generalization improvement was not established by this study. Neutral and mixed feedback were the most challenging category under this text-annotation rubric.
+
+Fresh offline inference covered all 300 new and 127 original reviews in each mode. All twelve research and runtime-copy checksums passed before and after, and the Week 5 benchmark remained 77.95% accuracy, 72.48% macro F1 and 55.56% neutral recall. No training, threshold adjustment or original dataset change was performed. The private data, source links, prediction scores, exact metrics, sample selection and report are stored under `../.week6-tools/jumia-eval/`. Reproduction command: `HF_HUB_OFFLINE=1 ../.venv-week6/bin/python ../.week6-tools/jumia-eval/evaluate.py`.
+
+### Jumia error analysis and candidate linguistic improvements
+
+The 300-review sample becomes a development/error-analysis set for this phase. Of its 145 original errors, 82 were neutral reviews. Manual error categorization assigned 41 to mixed or qualified opinions, 23 to moderate or acceptable judgments, and 18 to factual descriptions, improvement requests or pending evaluations. Original benchmark neutral examples mostly concern questions and factual statements. The real training split contains 85 neutral, 188 negative and 318 positive examples. This domain and annotation-rubric difference helps explain the difficulty of retail neutral opinions.
+
+| Exploratory candidate | Accuracy | Macro F1 | Neutral recall | Original benchmark parity |
+|---|---:|---:|---:|---:|
+| Current preprocessing | 51.67% | 48.21% | 18% | 127/127 |
+| Contextual token normalization | 52.67% | 49.06% | 18% | 127/127 |
+| Moderate/acceptable neutral decision rule | 58.33% | 57.36% | 38% | 127/127 |
+| Opposing contrast as neutral | 54.33% | 52.34% | 28% | 125/127 |
+| Contextual normalization plus moderate-neutral rule | 59.33% | 58.31% | 38% | 127/127 |
+| All candidates including contrast | 62.00% | 61.57% | 48% | 125/127 |
+
+The benchmark-preserving combination rewrote nine Jumia inputs and recognized 24 moderate/acceptable opinions. It corrected 23 predictions, changed one incorrect label to another incorrect label, and introduced no new errors on the development sample. It preserved the original accuracy, macro F1 and neutral recall on fresh inference. The neutral rule is explicitly a classification decision, while contextual rewrites feed the trained ensemble. The contrast override changed reference rows 133 and 247 and is excluded from the benchmark-preserving candidate. The production dashboard retains its existing mixed-opinion and uncertainty indicators.
+
+The previously unevaluated remainder of the collected annotation pool contained 270 reviews (247 positive, 16 negative and seven neutral). On that imbalanced check the candidate improved accuracy from 81.85% to 82.59% and macro F1 from 43.51% to 45.38%, correcting two negative reviews with no new errors. No moderate-neutral rules matched in that remainder, and neutral recall remained 0/7. A fresh, balanced, human-reviewed retail holdout is needed to validate the neutral gains. A separate domain-adapted LR revision is a reasonable subsequent training experiment after establishing the target rubric and collecting disjoint train/validation/test data. Preserve the original model artifacts and 60/40 configuration.
+
+The candidate experiments and row-level analysis are local under `../.week6-tools/jumia-eval/` (`error_analysis_report.md`, `error_analysis.csv`, `error_candidates.py`, `error_candidate_metrics.json`, `error_remainder.py`). All original research and runtime artifact checksums passed. No model training, production code change, benchmark mutation or publication was performed.
+
+### Fresh retail holdout and separate Logistic Regression adaptation
+
+After the owner approved a separate training experiment, a new 300-review Jumia holdout was frozen before inference. It contains 100 examples per sentiment class, 168 product SKUs and 216 review-page URLs. Of 566 screened candidates, 558 were eligible for sampling. Exact normalized-text overlaps and product SKU overlaps with the preceding Jumia collection were excluded. The prior retail annotations were used for candidate development only. The text labels were assigned by a single assistant independently of inference and have not undergone human adjudication. Collection used allowed public review routes, with the last few reviews sourced from targeted public product searches to complete the class balance.
+
+The separate retail LR was trained with the original mixed word/character TF-IDF architecture, C=4 and balanced class weights on the original 591 real and 300 V3 training examples plus 455 earlier retail review annotations. A frozen product-grouped split retained 115 retail annotations from 22 different products for development validation. The new standalone LR improved retail validation accuracy from 62.61% to 73.04%, macro F1 from 46.80% to 61.78% and neutral recall from 9.09% to 40.91%. The original LR and DarijaBERT model binaries were untouched. No new holdout row was used for training or rule tuning.
+
+| Configuration | Fresh 300 accuracy | Fresh macro F1 | Fresh neutral recall | Week 5 accuracy | Week 5 macro F1 | Reference parity |
+|---|---:|---:|---:|---:|---:|---:|
+| Original 60/40 ensemble | 54.00% | 49.61% | 15% | 77.95% | 72.48% | 127/127 |
+| Current preprocessing | 54.00% | 49.61% | 15% | 77.95% | 72.48% | 127/127 |
+| Frozen improved preprocessing | 54.67% | 50.66% | 17% | 77.95% | 72.48% | 127/127 |
+| Original LR alone | 52.33% | 46.77% | 10% | 74.02% | 67.33% | 108/127 |
+| Retail-adapted LR alone | 66.33% | 64.10% | 36% | 70.08% | 62.60% | 107/127 |
+| Fixed 60/40 with retail LR | 62.67% | 60.35% | 33% | 75.59% | 70.43% | 123/127 |
+| Retail LR ensemble plus improved rules | 63.33% | 61.23% | 35% | 75.59% | 70.43% | 123/127 |
+
+The independently frozen improved preprocessing candidate corrected three predictions and regressed one relative to the original ensemble on the new holdout, with zero benchmark-label changes. The retail-adapted LR was the highest-performing configuration on the fresh retail holdout. Direct replacement of the original ensemble component would reduce Week 5 benchmark accuracy and change four reference labels, so the production 60/40 version remains active and the retail LR is a separate research artifact. The original benchmark neutral recall is unchanged at 55.56%. All twelve protected artifacts passed SHA-256 verification before and after both training and inference.
+
+The private experiment is stored under `../.week6-tools/jumia-holdout/`, including `jumia_300_fresh.csv`, `retail_lr.joblib`, `training_manifest.json`, `holdout_predictions.csv`, `holdout_metrics.json`, `frozen_rules.py`, `train_lr.py`, `evaluate.py`, and `report.md`. The retail LR SHA-256 is `8c77dd2d9c91be95edbac7e3e01088fa83cbb6033582857816c02457bc21a730`. The frozen sample SHA-256 is `3ba1aa40d4147610d0cd77f736f8442a0f644c4dce7ddcc161464b655942e5ac`. Reproduce inference using `HF_HUB_OFFLINE=1 ../.venv-week6/bin/python ../.week6-tools/jumia-holdout/evaluate.py`. No production model switch or publication occurred.

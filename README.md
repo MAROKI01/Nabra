@@ -98,7 +98,7 @@ When upgrading from the original Week 5 runtime or negation-only revision, Nabra
 
 ## Verification and research
 
-See [Week 6 status](docs/STATUS.md) for measured results and limitations, and the [research snapshot guide](research/experiments/ensemble/GUIDE.md) for model methodology. Verification requires test.csv and comparison.csv in research/experiments/ensemble and advanced_predictions.csv in research/experiments/legacy, provided separately in the research archive.
+See the [Week 6 deliverables report](docs/WEEK6-REPORT.md), [API contract](docs/API.md), and [local deployment guide](docs/DEPLOYMENT.md). The [Week 6 status](docs/STATUS.md) contains the detailed phase evidence and limitations. The [research snapshot guide](research/experiments/ensemble/GUIDE.md) documents model methodology. Verification requires `test.csv` and `comparison.csv` in `research/experiments/ensemble` and `advanced_predictions.csv` in `research/experiments/legacy`, provided separately in the research archive.
 
 ~~~bash
 python tests/verify_container.py
