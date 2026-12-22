@@ -90,6 +90,8 @@ The runtime ensemble also normalizes a small set of standalone Darija negation v
 
 The default preprocessing revision also handles expressive repeated letters in known sentiment words, selected Arabic and Arabizi spelling variants, unambiguous standalone slang and emoji-only opinions. An explicit contrast can trigger a mixed-opinion indicator when the two clauses receive opposing predictions. Reviews with a leading model score below 50% are marked uncertain. These indicators retain the ensemble's three-class decision and satisfaction-index calculation. Set `NABRA_PREPROCESSING=off` to return to the negation-only revision.
 
+Contextual negation also separates known fused negative verbs inside longer reviews, retaining surrounding words. Set `NABRA_CONTEXTUAL_NEGATION=off` to restore the prior preprocessing revision. Saved reviews and explanations are refreshed when the model version changes.
+
 ## Saved session
 
 Nabra saves reviewed text, prediction scores, cached word impacts and the unfinished draft in the browser's local storage, separated by active model version. Reopen the same browser and URL to continue. Clear session removes the active saved history. Raw recordings remain temporary; transcripts are saved in the editor. No server-side customer history is maintained. Browser storage is limited and can be deleted by clearing site data or private browsing. Export CSV for a separate copy.

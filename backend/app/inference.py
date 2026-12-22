@@ -39,6 +39,33 @@ def normalize_negation(text):
     return NEGATION_VARIANTS.get(phrase, text)
 
 
+CONTEXTUAL_NEGATION_VARIANTS = {
+    **NEGATION_VARIANTS,
+    "ماعجباتنيش": "ما عجباتنيش",
+    "معجباتنيش": "ما عجباتنيش",
+    "مكيخدمش": "ما كيخدمش",
+    "مخدماش": "ما كتخدمش",
+    "ماخدماش": "ما كتخدمش",
+    "ماكاتخدمش": "ما كتخدمش",
+    "مكاتخدمش": "ما كتخدمش",
+    "ma3jbnish": "ma 3jebnich",
+}
+CONTEXTUAL_NEGATION = re.compile(
+    r"(?<!\w)(?:" + "|".join(map(re.escape, CONTEXTUAL_NEGATION_VARIANTS)) + r")(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def normalize_contextual_negation(text):
+    """Separate fused, known negated verbs while retaining surrounding words."""
+    def replace(match):
+        if re.search(r"(?<!\w)(?:ما|ma)\s+$", text[:match.start()], re.I):
+            return match.group()
+        return CONTEXTUAL_NEGATION_VARIANTS[match.group().lower()]
+
+    return CONTEXTUAL_NEGATION.sub(replace, text)
+
+
 def check_class_order(model):
     if list(model.classes_) != CLASS_IDS:
         raise RuntimeError("Unexpected sentiment class order in model artifact")
@@ -79,10 +106,16 @@ class Ensemble:
         if preprocessing_mode not in ("on", "off"):
             raise ValueError("NABRA_PREPROCESSING must be on or off")
         self.preprocessing_enabled = self.normalize_negations and preprocessing_mode == "on"
+        contextual_mode = os.getenv("NABRA_CONTEXTUAL_NEGATION", "on").lower()
+        if contextual_mode not in ("on", "off"):
+            raise ValueError("NABRA_CONTEXTUAL_NEGATION must be on or off")
+        self.contextual_negation_enabled = self.preprocessing_enabled and contextual_mode == "on"
         if self.normalize_negations:
             self.version += "-negation-v1"
         if self.preprocessing_enabled:
             self.version += "-preprocessing-v1"
+        if self.contextual_negation_enabled:
+            self.version += "-contextual-negation-v1"
         torch.set_num_threads(1)
         self.batch_size = int(os.getenv("INFERENCE_BATCH_SIZE", "32"))
         if not 1 <= self.batch_size <= 32:
@@ -117,6 +150,8 @@ class Ensemble:
             texts = [normalize_darija(text) for text in texts]
         if self.normalize_negations:
             texts = [normalize_negation(text) for text in texts]
+        if self.contextual_negation_enabled:
+            texts = [normalize_contextual_negation(text) for text in texts]
         chunks = []
         # Serialize transformer calls to bound concurrent CPU and memory usage.
         with self.lock, self.torch.inference_mode():
