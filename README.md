@@ -92,6 +92,8 @@ The default preprocessing revision also handles expressive repeated letters in k
 
 Contextual negation also separates known fused negative verbs inside longer reviews, retaining surrounding words. Set `NABRA_CONTEXTUAL_NEGATION=off` to restore the prior preprocessing revision. Saved reviews and explanations are refreshed when the model version changes.
 
+The retail vocabulary revision normalizes complete quality judgments and moderate assessments into canonical Darija expressions before scoring. It also recognizes more explicit contrast markers for the mixed-opinion indicator. Set `NABRA_RETAIL_RULES=off` to restore the previous contextual-negation revision.
+
 ## Saved session
 
 Nabra saves reviewed text, prediction scores, cached word impacts and the unfinished draft in the browser's local storage, separated by active model version. Reopen the same browser and URL to continue. Clear session removes the active saved history. Raw recordings remain temporary; transcripts are saved in the editor. No server-side customer history is maintained. Browser storage is limited and can be deleted by clearing site data or private browsing. Export CSV for a separate copy.

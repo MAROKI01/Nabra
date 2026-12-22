@@ -11,11 +11,13 @@ const DEFAULT_MODEL = 'week5-darijabert-v4-lr-v3'
 const NEGATION_MODEL = DEFAULT_MODEL + '-negation-v1'
 const PREPROCESSING_MODEL = NEGATION_MODEL + '-preprocessing-v1'
 const CONTEXTUAL_MODEL = PREPROCESSING_MODEL + '-contextual-negation-v1'
+const RETAIL_MODEL = CONTEXTUAL_MODEL + '-retail-rules-v1'
 const labels = ['positive','neutral','negative']
 
 const emptySession = ():Session => ({schema:1, rows:[], draft:'', nextId:0})
 const keyFor = (version:string) => PREFIX + version
-const previousVersions = (version:string) => version===CONTEXTUAL_MODEL
+const previousVersions = (version:string) => version===RETAIL_MODEL
+  ? [CONTEXTUAL_MODEL,PREPROCESSING_MODEL,NEGATION_MODEL,DEFAULT_MODEL] : version===CONTEXTUAL_MODEL
   ? [PREPROCESSING_MODEL,NEGATION_MODEL,DEFAULT_MODEL] : version===PREPROCESSING_MODEL
   ? [NEGATION_MODEL,DEFAULT_MODEL] : version===NEGATION_MODEL ? [DEFAULT_MODEL] : []
 

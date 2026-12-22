@@ -9,7 +9,7 @@ import joblib
 import numpy as np
 
 from .features import clean
-from .preprocessing import normalize_darija
+from .preprocessing import normalize_darija, sentiment_vocabulary, moderate_opinion
 
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT = ROOT / "models" / "ensemble"
@@ -110,12 +110,18 @@ class Ensemble:
         if contextual_mode not in ("on", "off"):
             raise ValueError("NABRA_CONTEXTUAL_NEGATION must be on or off")
         self.contextual_negation_enabled = self.preprocessing_enabled and contextual_mode == "on"
+        retail_mode = os.getenv("NABRA_RETAIL_RULES", "on").lower()
+        if retail_mode not in ("on", "off"):
+            raise ValueError("NABRA_RETAIL_RULES must be on or off")
+        self.retail_rules_enabled = self.contextual_negation_enabled and retail_mode == "on"
         if self.normalize_negations:
             self.version += "-negation-v1"
         if self.preprocessing_enabled:
             self.version += "-preprocessing-v1"
         if self.contextual_negation_enabled:
             self.version += "-contextual-negation-v1"
+        if self.retail_rules_enabled:
+            self.version += "-retail-rules-v1"
         torch.set_num_threads(1)
         self.batch_size = int(os.getenv("INFERENCE_BATCH_SIZE", "32"))
         if not 1 <= self.batch_size <= 32:
@@ -152,6 +158,8 @@ class Ensemble:
             texts = [normalize_negation(text) for text in texts]
         if self.contextual_negation_enabled:
             texts = [normalize_contextual_negation(text) for text in texts]
+        if self.retail_rules_enabled:
+            texts = [moderate_opinion(sentiment_vocabulary(text)) for text in texts]
         chunks = []
         # Serialize transformer calls to bound concurrent CPU and memory usage.
         with self.lock, self.torch.inference_mode():

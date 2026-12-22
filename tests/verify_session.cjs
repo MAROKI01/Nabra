@@ -54,7 +54,8 @@ const draft=w=>w.document.querySelector('#input').value
 const legacyKey='nabra.session.v1.week5-darijabert-v4-lr-v3'
 const negationKey=legacyKey+'-negation-v1'
 const preprocessingKey=negationKey+'-preprocessing-v1'
-const sessionKey=preprocessingKey+'-contextual-negation-v1'
+const contextualKey=preprocessingKey+'-contextual-negation-v1'
+const sessionKey=contextualKey+'-retail-rules-v1'
 
 ;(async()=>{
   // Existing sessions are refreshed with the revised model without losing
@@ -65,17 +66,21 @@ const sessionKey=preprocessingKey+'-contextual-negation-v1'
   const contextual=JSON.stringify({schema:1,rows:[{id:7,text:'المنتج معجبنيش بزاف',sentiment:'positive',
     scores:{positive:.506,neutral:.05,negative:.444},explanation:[{word:'معجبنيش',change:.194}]}],
     draft:'unfinished draft',nextId:8})
-  let migrated=open({[legacyKey]:legacy,[negationKey]:legacy,[preprocessingKey]:contextual})
+  const retail=JSON.stringify({schema:1,rows:[{id:7,text:'جودة رديئة جدا',sentiment:'positive',
+    scores:{positive:.6377,neutral:.0786,negative:.2837},explanation:[{word:'رديئة',change:.1}]}],
+    draft:'unfinished draft',nextId:8})
+  let migrated=open({[legacyKey]:legacy,[negationKey]:legacy,[preprocessingKey]:contextual,[contextualKey]:retail})
   await until(migrated,()=>migrated.document.querySelector('.model') && count(migrated)===1)
   const refreshed=JSON.parse(migrated.localStorage.getItem(sessionKey))
   assert.equal(refreshed.rows[0].sentiment,'negative')
-  assert.equal(refreshed.rows[0].text,'المنتج معجبنيش بزاف')
+  assert.equal(refreshed.rows[0].text,'جودة رديئة جدا')
   assert.equal(refreshed.rows[0].id,7)
   assert.equal(refreshed.rows[0].explanation,undefined)
   assert.equal(draft(migrated),'unfinished draft')
   assert.equal(migrated.localStorage.getItem(legacyKey),legacy)
   assert.equal(migrated.localStorage.getItem(negationKey),legacy)
   assert.equal(migrated.localStorage.getItem(preprocessingKey),contextual)
+  assert.equal(migrated.localStorage.getItem(contextualKey),retail)
   await click(migrated,'Clear session')
   const cleared=snapshot(migrated)
   migrated.close()

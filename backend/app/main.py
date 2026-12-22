@@ -24,7 +24,8 @@ def analyze(texts):
         raise HTTPException(422,'Use 1–500 nonblank reviews of at most 2,000 characters each.')
     results = [dict(text=t,sentiment=labels[p.argmax()],scores=dict(zip(labels,p.tolist()))) for t,p in zip(texts,probabilities(texts))]
     if getattr(predictor, 'preprocessing_enabled', False):
-        pairs = [(i, pair) for i, text in enumerate(texts) if (pair := contrast_clauses(text))]
+        pairs = [(i, pair) for i, text in enumerate(texts)
+                 if (pair := contrast_clauses(text, extended=getattr(predictor, 'retail_rules_enabled', False)))]
         if pairs:
             clauses = [clause for _, pair in pairs for clause in pair]
             predictions = probabilities(clauses).argmax(axis=1)

@@ -7,7 +7,7 @@ import sys
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.app.preprocessing import normalize_darija
+from backend.app.preprocessing import normalize_darija, sentiment_vocabulary, moderate_opinion, contrast_clauses
 from backend.app.inference import normalize_contextual_negation
 
 parser = argparse.ArgumentParser()
@@ -25,6 +25,11 @@ assert normalize_contextual_negation("ما معجبنيش") == "ما معجبن�
 assert normalize_contextual_negation("ماشي خايب") == "ماشي خايب"
 assert normalize_contextual_negation("produit ma3jebnich bzaf") == "produit ma 3jebnich bzaf"
 assert normalize_contextual_negation("abcma3jebnich123") == "abcma3jebnich123"
+assert sentiment_vocabulary("ماشي جودة رديئة جدا") == "ماشي جودة رديئة جدا"
+assert moderate_opinion("عادي ولكن خايب") == "عادي ولكن خايب"
+assert contrast_clauses("منتوج زوين wlkn ماخدامش", extended=True) == ("منتوج زوين", "ماخدامش")
+assert contrast_clauses("منتوج زوين ms ماخدامش", extended=True) == ("منتوج زوين", "ماخدامش")
+assert contrast_clauses("منتوج زوين 10ms", extended=True) is None
 
 expected = {
     "زوييييين": "positive",
@@ -43,18 +48,24 @@ expected = {
     "المنتج ماعجبنيش بزاف": "negative",
     "المنتج عجبني بزاف": "positive",
     "produit ma3jebnich bzaf": "negative",
+    "جودة رديئة جدا": "negative",
+    "دون المستوى": "negative",
+    "منتج جيد دو جودة عالية": "positive",
+    "Moyen متوسط الجودة": "neutral",
+    "عطر عادي جدا": "neutral",
 }
 mixed = "منتوج زوين ولكن ماخدامش"
-reviews = [*expected, mixed]
+mixed_reviews = [mixed, "منتوج زوين wlkn ماخدامش", "منتوج زوين ms ماخدامش"]
+reviews = [*expected, *mixed_reviews]
 with httpx.Client(base_url=args.url, timeout=180) as client:
-    assert client.get("/health").json()["version"].endswith("-contextual-negation-v1")
+    assert client.get("/health").json()["version"].endswith("-retail-rules-v1")
     response = client.post("/batch", json={"reviews": reviews})
     response.raise_for_status()
     batch = response.json()
     assert [row["text"] for row in batch] == reviews
-    assert all(row["sentiment"] == expected[row["text"]] for row in batch[:-1]), batch
-    assert batch[-1]["mixed_sentiment"] is True
-    assert all(not row.get("mixed_sentiment") for row in batch[:-1])
+    assert all(row["sentiment"] == expected[row["text"]] for row in batch[:len(expected)]), batch
+    assert all(row.get("mixed_sentiment") for row in batch[len(expected):])
+    assert all(not row.get("mixed_sentiment") for row in batch[:len(expected)])
     for row in batch:
         single = client.post("/predict", json={"text": row["text"]})
         single.raise_for_status()

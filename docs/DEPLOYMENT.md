@@ -48,6 +48,7 @@ Compose reads these optional variables from the shell or a local `.env` file in 
 | `NABRA_NEGATION` | `on` | `on` applies the small standalone negation normalization; `off` restores original Week 5 inference |
 | `NABRA_PREPROCESSING` | `on` | `on` applies the additional benchmark-preserving normalization; `off` retains negation-only behavior |
 | `NABRA_CONTEXTUAL_NEGATION` | `on` | Separates known fused negative verbs in longer reviews; `off` restores the previous preprocessing revision |
+| `NABRA_RETAIL_RULES` | `on` | Enables retail vocabulary, moderate-assessment normalization and expanded contrast detection; `off` restores the contextual-negation revision |
 | `NABRA_ASR` | `fihria` | Local audio recognizer: `fihria` or `whisper` |
 | `NABRA_BASE_MODEL` | `../.models/darijabert-mix` | Host path for the DarijaBERT base directory |
 | `NABRA_FIHRIA_MODEL` | `../.models/fihria-asr-0.6b` | Host path for fihrIA model files |

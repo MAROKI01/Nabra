@@ -9,6 +9,7 @@ services:
       NABRA_NEGATION: ${NABRA_NEGATION:-on}
       NABRA_PREPROCESSING: ${NABRA_PREPROCESSING:-on}
       NABRA_CONTEXTUAL_NEGATION: ${NABRA_CONTEXTUAL_NEGATION:-on}
+      NABRA_RETAIL_RULES: ${NABRA_RETAIL_RULES:-on}
       WHISPER_MODEL: /models/whisper-tiny
       NABRA_ASR: ${NABRA_ASR:-fihria}
       FIHRIA_MODEL_DIR: /models/fihria-asr-0.6b
